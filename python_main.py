@@ -6,7 +6,7 @@ import os
 from patchright.async_api import async_playwright
 from bs4 import BeautifulSoup
 
-url = "https://riyasewana.com/search/cars/2025-2026/brand-new"
+url = "https://riyasewana.com/"
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 USER_DATA_DIR = os.path.join(SCRIPT_DIR, "patchright-profile")
