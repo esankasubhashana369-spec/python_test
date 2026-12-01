@@ -1,9 +1,9 @@
-# from proxmint import free_proxies, proxy_urls
-#
-# proxies = free_proxies(protocol="http", limit=20)
-#
-# for proxy in proxies:
-#     print(proxy)
+from proxmint import free_proxies, proxy_urls
+
+proxies = free_proxies(protocol="http", limit=20)
+
+for proxy in proxies:
+    print(proxy)
 
 import requests
 
