@@ -7,8 +7,8 @@ for proxy in proxies:
 
 import requests
 
-proxy_ip = "45.55.139.13"
-proxy_port = 5533
+proxy_ip = "20.235.56.94"
+proxy_port = 8080
 
 proxy = f"http://{proxy_ip}:{proxy_port}"
 
