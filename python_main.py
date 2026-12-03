@@ -8,7 +8,7 @@ import undetected_chromedriver as uc
 
 import cloudscraper
 
-url = "https://riyasewana.com/search/cars/2025-2026/brand-new"
+url = "https://patpat.lk/"
 
 driver = None
 version_main = 0
