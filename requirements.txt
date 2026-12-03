@@ -2,3 +2,4 @@ patchright
 beautifulsoup4
 requests
 curl_cffi
+cloudscraper
