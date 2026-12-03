@@ -3,3 +3,5 @@ beautifulsoup4
 requests
 curl_cffi
 cloudscraper
+selenium
+undetected-chromedriver
