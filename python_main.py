@@ -1,115 +1,124 @@
-import asyncio
-import shutil
-from patchright.async_api import async_playwright
 from bs4 import BeautifulSoup
-import requests
-import os
+import time
+import re
+
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+import undetected_chromedriver as uc
+
 import cloudscraper
+
+url = "https://patpat.lk/en/sri-lanka/vehicle/car/all/all/all/new?sort=updated_at&direction=desc&page=1"
+
+driver = None
+version_main = 0
+headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"}
 
 session = cloudscraper.create_scraper()
 
-#session = requests.session()
+def get_user_agent():
+    driver = None
+    try:
+        options = Options()
+        options.add_argument('--headless')
+        options.add_argument('--disable-gpu')
+        options.add_argument('--disable-software-rasterizer')
+        options.add_argument('--disable-dev-shm-usage')
+        options.add_argument('--no-sandbox')
+        options.add_argument('--disable-infobars')
+        options.add_argument('--disable-extensions')
+        options.add_argument('--disable-popup-blocking')
 
-url = "https://patpat.lk/en/sri-lanka/vehicle/car/all/all/all/new?sort=updated_at&direction=desc&page=1"
-headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",}
+        driver = webdriver.Chrome(options=options)
+        driver.get("https://www.example.com")
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-USER_DATA_DIR = os.path.join(SCRIPT_DIR, "patchright-profile")
-
-async def get_chrome_user_agent():
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=True,
-            channel="chrome"
-        )
-        page = await browser.new_page()
-        user_agent = await page.evaluate("navigator.userAgent")
-        await browser.close()
+        user_agent = driver.execute_script("return navigator.userAgent;")
         return user_agent.replace("Headless", "")
 
-async def wait_for_checkbox_or_timeout(page, timeout_ms=30000):
-    try:
-        frame = page.frame_locator("iframe[src*='challenges.cloudflare.com']")
-        await frame.locator("input[type=checkbox]").wait_for(
-            state="visible", timeout=timeout_ms
-        )
-        return frame
-    except Exception:
-        return None
+    except Exception as error:
+        message = "⚠️ Selenium driver issue detected"
+        print(f"{message} - {error}")
 
-async def load_driver():
-    async with async_playwright() as p:
-        user_agent = await get_chrome_user_agent()
-        headers["User-Agent"] = user_agent
+    finally:
+        if driver:
+            driver.quit()
 
-        context = await p.chromium.launch_persistent_context(
-            user_data_dir=USER_DATA_DIR,
-            headless=True,
-            channel="chrome",
-            viewport={"width": 1920, "height": 1080},
-            user_agent=user_agent,
-        )
+def get_options():
+    user_agent = get_user_agent()
+    headers["User-Agent"] = user_agent
+    chrome_version = re.search(r"Chrome/(\d+)", user_agent).group(1)
 
+    options = uc.ChromeOptions()
+    options.add_argument('--headless')
+    options.add_argument('--disable-gpu')
+    options.add_argument('--disable-software-rasterizer')
+    options.add_argument('--disable-dev-shm-usage')
+    options.add_argument('--no-sandbox')
+    options.add_argument('--disable-infobars')
+    options.add_argument('--disable-extensions')
+    options.add_argument('--disable-popup-blocking')
+    options.add_argument('--window-size=1920,1080')
+    options.add_argument(f'--user-agent={user_agent}')
+    return options
+
+def init_driver():
+    print("⚙️ Driver is initializing...")
+
+    for attempt in range(10):
         try:
-            page = context.pages[0] if context.pages else await context.new_page()
-            await page.goto(url, wait_until="domcontentloaded")
+            driver = uc.Chrome(options=get_options(),version_main=version_main)
+            return driver
 
-            await page.screenshot(path="/tmp/step1.png")
+        except Exception as e:
+            print(f"UC error - {e}")
+            current_match = re.search(r"Current browser version is (\d+)", str(e))
+            support_match = re.search(r"supports Chrome version (\d+)", str(e))
 
-            frame = await wait_for_checkbox_or_timeout(page, timeout_ms=30000)
-            if frame is not None:
-                try:
-                    await frame.locator("input[type=checkbox]").click(timeout=5000)
-                except Exception:
-                    pass
+            driver = None
 
-                try:
-                    await page.wait_for_selector(
-                        "iframe[src*='challenges.cloudflare.com']",
-                        state="detached",
-                        timeout=20000,
-                    )
-                except Exception:
-                    pass
+            for match in (current_match, support_match):
+                if match:
+                    retry_version = int(match.group(1))
+                    try:
+                        print(f"Retrying with Chrome version: {retry_version}")
+                        driver = uc.Chrome(options=get_options(), version_main=retry_version)
+                        return driver
+                    except Exception:
+                        pass
 
-            timeout = 60
-            start_time = asyncio.get_event_loop().time()
+            if not driver:
+                raise Exception("⚠️ Failed to initialize Chrome driver")
 
-            while True:
-                title = await page.title()
+def get_initiated_driver():
+    driver = init_driver()
 
-                if "Just a moment" not in title:
-                    await asyncio.sleep(1)
-                    break
+    driver.get(url)
+    print("⏳ Driver is loading...")
+    time.sleep(2)
 
-                if asyncio.get_event_loop().time() - start_time >= timeout:
-                    print("Timeout waiting for Cloudflare challenge")
-                    break
+    for _ in range(12):
+        title = driver.title.lower()
+        page_source = driver.page_source.lower()
 
-                await asyncio.sleep(1)
+        cloudflare = any(text in title or text in page_source for text in [
+            "just a moment",
+            "attention required",
+            "verify you are human",
+            "checking your browser"
+        ])
 
-            try:
-                await page.wait_for_load_state("load", timeout=20000)
-            except Exception:
-                pass
+        if cloudflare:
+            print("⏳ Waiting for Cloudflare verification...")
+            time.sleep(5)
+            continue
 
-            try:
-                await page.wait_for_load_state("networkidle", timeout=15000)
-            except Exception:
-                pass
+        cookies = driver.get_cookies()
+        cookie =  "; ".join(f"{cookie['name']}={cookie['value']}" for cookie in cookies)
+        headers["Cookie"] = cookie
 
-            cookies = await context.cookies()
-            cookie = "; ".join(f"{c['name']}={c['value']}" for c in cookies)
-            headers["Cookie"] = cookie
+        return driver
 
-            print("Cookies updated!")
-
-            await page.screenshot(path="/tmp/step2.png")
-
-        finally:
-            await context.close()
-
-    shutil.rmtree(USER_DATA_DIR, ignore_errors=True)
+    raise Exception("⚠️ Driver failed to load ScienceDirect or Cloudflare verification did not complete.")
 
 def get_soup(url):
     response = session.get(url,headers=headers)
@@ -117,15 +126,20 @@ def get_soup(url):
     soup= BeautifulSoup(response.content, 'html.parser')
     return soup
 
-def main():
-    driver_soup = asyncio.run(load_driver())
+try:
+    driver = get_initiated_driver()
+    content = driver.page_source
+    driver_soup = BeautifulSoup(content, 'html.parser')
 
-    print("========== DRIVER SOUP ==========")
+    print("================= Driver Content =======================")
     print(driver_soup)
 
-    soup = get_soup(url)
-    print("========== REQUEST SOUP ==========")
-    print(soup)
-
-if __name__ == '__main__':
-    main()
+    print("================= Request Content =======================")
+    request_soup = get_soup(url)
+    print(request_soup)
+except Exception as error:
+    print(f"{error}")
+finally:
+    if driver:
+        driver.quit()
+        print("✅ Driver closed successfully")
