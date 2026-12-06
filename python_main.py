@@ -102,7 +102,7 @@ def get_options():
     headers["User-Agent"] = user_agent
 
     options = uc.ChromeOptions()
-    #options.add_argument('--headless')
+    options.add_argument('--headless')
     options.add_argument('--disable-gpu')
     options.add_argument('--disable-software-rasterizer')
     options.add_argument('--disable-dev-shm-usage')
