@@ -147,7 +147,7 @@ def get_initiated_driver():
 
     driver = init_driver()
 
-    driver.get("https://riyasewana.com/search/cars/2025-2026/brand-new")
+    driver.get("https://patpat.lk/en/sri-lanka/vehicle/car/all/all/all/new?sort=updated_at&direction=desc&page=1")
     print("⏳ Driver is loading...")
     time.sleep(2)
 
